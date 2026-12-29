@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moto Launcher Tweaks</string>
+    <string name="description">Moto launcher: the "No label" setting hides app names on the home screen only, not in the app drawer. The status bar clock is hidden while the home screen shows.</string>
+</resources>

@@ -1,7 +1,7 @@
 # Moto Launcher Tweaks
 
-An LSPosed module with two small changes to the Motorola launcher's home
-screen.
+An LSPosed module with small changes to the Motorola launcher's home screen and
+Overview (recent apps).
 
 - **App names in the drawer only.** With the launcher's own **App label**
   setting on **Don't show**, app names disappear from the home screen but stay
@@ -11,6 +11,12 @@ screen.
   notification icons move over to the left edge. The clock is back in apps,
   the app drawer, recents and on the Google page left of the home screen, and
   the notification shade keeps its own clock.
+- **Select text in Overview.** Like on Pixel phones: copy text from any app's
+  card, also in apps that don't let you select it. On the large screen the lock
+  button on each card becomes **Select text**, and **Lock**/**Unlock** moves into
+  the card's menu. On the phone layout, **Select text** is in that menu. The
+  card opens large and frozen; tap or hold a word, drag the handles, pinch to
+  zoom. Apps that block screenshots can't be read. Latin script only.
 
 ## Install
 
@@ -24,8 +30,8 @@ screen.
    **Don't show**.
 
 Needs LSPosed with the modern Xposed API (libxposed API 102 or later).
-Tested on the inner screen of a Motorola Razr Fold 2026 running Android 16. The
-cover screen has not been tested yet. Other recent Motorola phones may work, but
+Tested on a Motorola Razr Fold 2026 running Android 16. On the cover screen, only
+**Select text** has been tested so far. Other recent Motorola phones may work, but
 haven't been tested. Launchers from other manufacturers are not supported.
 
 There is no settings screen. The clock is hidden on every home screen page. With
@@ -48,6 +54,12 @@ There is no settings screen. The clock is hidden on every home screen page. With
   shade is open. The module frees it right away, so the notification icons
   don't slide when the shade closes.
 
+- **Select text.** The module freezes the live card the way the launcher's
+  screenshot button does, takes the card's snapshot and hands it to this app's
+  own process, where ML Kit's bundled recognizer reads it. It works offline, the
+  app has no internet permission, and nothing is stored. The result is shown in
+  a window of the launcher.
+
 The log tag is `LauncherTweaks`.
 
 ## Uninstall
@@ -57,15 +69,15 @@ the drawer then follow the **App label** setting again.
 
 ## Build
 
-No Gradle. You need JDK 17+, `aapt2`, `d8`, `zipalign` and `apksigner`, plus a
-platform `android.jar` (API 34+):
+You need JDK 17+ and the Android SDK (platform 37). `gradle.properties` is set up
+for building on an arm64 phone; its comments say what to drop on a PC.
 
 ```sh
 ./build.sh
 ```
 
-`ANDROID_JAR`, `AAPT_JAR`, `D8_JAR` and `KEYSTORE` override the defaults (see
-the top of `build.sh`). The output is `build/MotoLauncherTweaks.apk`.
+`KEYSTORE` overrides the signing key. The output is `build/MotoLauncherTweaks.apk`.
+`./build.sh debug` makes a second app that shows a test picture in the text view.
 
 The libxposed API sources under `app/libxposed-api` are compile-only. LSPosed
 provides them at runtime.
@@ -79,6 +91,9 @@ Moto Launcher Tweaks is free software: you can redistribute it and/or modify it 
 must share its full source under the same license.
 
 `app/libxposed-api` is from [libxposed](https://github.com/libxposed/api), under Apache 2.0.
+
+As an additional permission under section 7 of the GPL, you may combine this module with Google's
+ML Kit and Google Play services libraries and distribute the result.
 
 ### Name
 

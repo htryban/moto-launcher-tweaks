@@ -92,6 +92,26 @@ final class TextMap {
         return new TextMap(b.getString("text"), b.getIntArray("boxes"), b.getIntArray("lines"));
     }
 
+    /** Several texts after each other, each moved to its place. */
+    static TextMap join(List<TextMap> maps, List<Rect> places) {
+        StringBuilder text = new StringBuilder();
+        int chars = 0, rows = 0;
+        for (TextMap m : maps) {
+            chars += m.boxes.length;
+            rows += m.lines.length;
+        }
+        int[] boxes = new int[chars], lines = new int[rows];
+        int b = 0, l = 0;
+        for (int i = 0; i < maps.size(); i++) {
+            TextMap m = maps.get(i);
+            Rect at = places.get(i);
+            for (int v : m.lines) lines[l++] = v + text.length();
+            for (int k = 0; k < m.boxes.length; k++) boxes[b++] = m.boxes[k] + (k % 2 == 0 ? at.left : at.top);
+            text.append(m.text);
+        }
+        return new TextMap(text.toString(), boxes, lines);
+    }
+
     boolean isEmpty() { return lines.length == 0; }
 
     int length() { return isEmpty() ? 0 : lines[lines.length - 1]; }

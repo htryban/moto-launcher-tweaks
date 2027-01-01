@@ -11,7 +11,10 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -31,7 +34,8 @@ import io.github.libxposed.api.XposedInterface.ExceptionMode;
 
 /**
  * Selecting text in Overview. On the large screen every card has a row of buttons: the lock button becomes "Select
- * text", and locking moves into the card's menu. On the phone layout "Select text" is an entry in that menu.
+ * text", and locking moves into the card's menu. App pairs have no such row in Moto's launcher; they get one with just
+ * this button. On the phone layout "Select text" is an entry in the card's menu.
  *
  * <p>Menu entries are PinSystemShortcut objects recognised by identity; label, icon and click are replaced.
  */
@@ -45,13 +49,16 @@ final class SelectText {
     private final Hook module;
     private final Map<Object, Entry> entries = Collections.synchronizedMap(new WeakHashMap<>());
 
-    private Class<?> taskView, desktopCard, appInfo;
+    private Class<?> taskView, desktopCard, pairCard, appInfo;
     private Object unlocked, locked;
     private Field lockButton, mActivity, isTablet, taskKey, keyId, baseIntent, thumbTask, appLocked;
     private Method getLockState, getRecents, getThumbs, firstTask, keyPackage, lockApp, toScreenshot, finish,
             bitmapOf, isReal, isReduced, containerOf, needFinish, dismissMenu, deviceProfile, snapshotOf, snapshotBitmap;
     private Constructor<?> pin;
     private Object activityManager;
+    private Field cardButtons;
+    /** Where Moto puts the row of buttons on a single app's card. */
+    private volatile FrameLayout.LayoutParams rowPlace;
 
     /** Main thread only. */
     private SelectDialog open;
@@ -75,6 +82,7 @@ final class SelectText {
         Class<?> manager = cl.loadClass("com.android.systemui.shared.system.ActivityManagerWrapper");
         taskView = cl.loadClass(views + "TaskView");
         desktopCard = cl.loadClass(views + "DesktopTaskView");
+        pairCard = cl.loadClass(views + "GroupedTaskView");
         appInfo = cl.loadClass("com.android.launcher3.popup.SystemShortcut$AppInfo");
 
         unlocked = Refl.field(lockState, "UNLOCKED").get(null);
@@ -113,6 +121,7 @@ final class SelectText {
         pin.setAccessible(true);
 
         button(actions, lockState);
+        pairButton(actions);
         menu(cl, shortcut, pinShortcut);
         // Going home or into an app closes the text view with Overview.
         module.hook(Refl.method(recents, "setOverviewStateEnabled", boolean.class))
@@ -149,6 +158,51 @@ final class SelectText {
                 .intercept(chain -> chain.proceed(new Object[] {true}));
     }
 
+    /** Gives app pairs a row of Moto's own kind, so that Moto shows, hides and fades it like all others. */
+    private void pairButton(Class<?> actions) throws ReflectiveOperationException {
+        cardButtons = Refl.field(taskView, "mTabletOverViewActionsView");
+        Constructor<?> newRow = actions.getConstructor(Context.class);
+        List<Method> others = new ArrayList<>();
+        for (String name : new String[] {"showSplitScreenButton", "showScreenShotButton", "showFreeFormButton", "showReadyForButton"}) {
+            others.add(Refl.method(actions, name, boolean.class));
+        }
+        module.hook(Refl.method(taskView, "onFinishInflate")).setExceptionMode(ExceptionMode.PROTECTIVE).intercept(chain -> {
+            Object result = chain.proceed();
+            Object card = chain.getThisObject();
+            if (pairCard.isInstance(card) && cardButtons.get(card) == null) {
+                View row = (View) newRow.newInstance(((View) card).getContext());
+                row.setVisibility(View.GONE);
+                ((ViewGroup) card).addView(row, new FrameLayout.LayoutParams(rowPlace((View) card)));
+                cardButtons.set(card, row);
+            }
+            return result;
+        });
+        module.hook(Refl.method(taskView, "updateTabletActionsViews", boolean.class)).setExceptionMode(ExceptionMode.PROTECTIVE)
+                .intercept(chain -> {
+                    Object result = chain.proceed();
+                    Object row = pairCard.isInstance(chain.getThisObject()) ? cardButtons.get(chain.getThisObject()) : null;
+                    if (row != null) for (Method m : others) m.invoke(row, false);
+                    return result;
+                });
+    }
+
+    private FrameLayout.LayoutParams rowPlace(View card) {
+        if (rowPlace == null) {
+            Context c = card.getContext();
+            int layout = c.getResources().getIdentifier("task", "layout", c.getPackageName());
+            int id = c.getResources().getIdentifier("tablet_overview_actions_view", "id", c.getPackageName());
+            View single = LayoutInflater.from(c).inflate(layout, new FrameLayout(c), false);
+            rowPlace = (FrameLayout.LayoutParams) single.findViewById(id).getLayoutParams();
+        }
+        return rowPlace;
+    }
+
+    /** Whether "Select text" is there as a button. */
+    private boolean hasButton(View card) throws ReflectiveOperationException {
+        View row = (View) cardButtons.get(card);
+        return row != null && row.isShown();
+    }
+
     private static void dress(ImageButton b) {
         Drawable old = b.getDrawable();
         if (old instanceof SelectIcon) return;
@@ -173,12 +227,13 @@ final class SelectText {
                     boolean forAccessibility = (Boolean) chain.getArg(2);
                     if (!(result instanceof List) || forAccessibility || desktopCard.isInstance(card)) return result;
                     boolean large = isTablet.getBoolean(deviceProfile.invoke(mActivity.get(card)));
-                    if (large && !canLock(card)) return result;
+                    boolean pair = pairCard.isInstance(card); // Moto has no locking for these on the large screen
+                    if (large && (pair ? hasButton(card) : !canLock(card))) return result;
                     @SuppressWarnings("unchecked")
                     List<Object> list = (List<Object>) result;
                     Object entry = pin.newInstance(containerOf.invoke(null, card.getContext()), chain.getArg(1));
                     needFinish.invoke(entry, false);
-                    entries.put(entry, new Entry(large ? Kind.LOCK : Kind.SELECT, card));
+                    entries.put(entry, new Entry(large && !pair ? Kind.LOCK : Kind.SELECT, card));
                     int at = list.size();
                     for (int i = 0; i < list.size(); i++) if (appInfo.isInstance(list.get(i))) at = i + 1;
                     list.add(at, entry);
@@ -295,7 +350,14 @@ final class SelectText {
             WORK.execute(() -> {
                 try {
                     Bitmap image = join(parts, all);
-                    card.post(() -> show(activity, card, image, all));
+                    float s = image.getWidth() / (float) all.width();
+                    List<Rect> apps = new ArrayList<>(); // each app's place in the picture
+                    for (Part p : parts) {
+                        Rect r = new Rect(Math.round((p.place.left - all.left) * s), Math.round((p.place.top - all.top) * s),
+                                Math.round((p.place.right - all.left) * s), Math.round((p.place.bottom - all.top) * s));
+                        if (r.intersect(0, 0, image.getWidth(), image.getHeight())) apps.add(r);
+                    }
+                    card.post(() -> show(activity, card, image, parts.size() == 1 ? null : apps, all));
                 } catch (Throwable e) {
                     card.post(() -> failed(e));
                 }
@@ -339,10 +401,10 @@ final class SelectText {
         return out;
     }
 
-    private void show(Activity activity, View card, Bitmap image, Rect from) {
+    private void show(Activity activity, View card, Bitmap image, List<Rect> apps, Rect from) {
         starting = false;
         if (open != null || activity.isFinishing() || activity.isDestroyed() || !card.isShown()) return;
-        open = new SelectDialog(activity, image, from, "com.trydent.launchertweaks.text");
+        open = new SelectDialog(activity, image, apps, from, "com.trydent.launchertweaks.text");
         open.setOnDismissListener(d -> open = null);
         open.show();
     }

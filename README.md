@@ -14,7 +14,8 @@ Overview (recent apps).
 - **Select text in Overview.** Like on Pixel phones: copy text from any app's
   card, also in apps that don't let you select it. On the large screen the lock
   button on each card becomes **Select text**, and **Lock**/**Unlock** moves into
-  the card's menu. On the phone layout, **Select text** is in that menu. The
+  the card's menu. App pairs get the button too and show both apps at once. On
+  the phone layout, **Select text** is in that menu. The
   card opens large and frozen; tap or hold a word, drag the handles, pinch to
   zoom. Apps that block screenshots can't be read. Latin script only.
 

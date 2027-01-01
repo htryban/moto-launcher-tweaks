@@ -29,6 +29,7 @@ import android.view.textclassifier.TextClassificationManager;
 import android.view.textclassifier.TextClassifier;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -44,6 +45,7 @@ final class SelectDialog extends Dialog implements SelectView.Listener {
 
     private final Activity activity;
     private final Bitmap image;
+    private final List<Rect> apps;
     private final String authority;
     private final SelectView view;
     private TextMap text;
@@ -51,10 +53,12 @@ final class SelectDialog extends Dialog implements SelectView.Listener {
     private int start, end;
     private RemoteAction smart;
 
-    SelectDialog(Activity activity, Bitmap image, Rect from, String authority) {
+    /** apps: the places of several apps in the picture, each read by itself; null for one app. */
+    SelectDialog(Activity activity, Bitmap image, List<Rect> apps, Rect from, String authority) {
         super(activity, android.R.style.Theme_DeviceDefault_NoActionBar);
         this.activity = activity;
         this.image = image;
+        this.apps = apps;
         this.authority = authority;
         view = new SelectView(getContext(), image, from, "Finding text\u2026", this);
     }
@@ -79,11 +83,14 @@ final class SelectDialog extends Dialog implements SelectView.Listener {
     private void read() {
         TextMap found = null;
         try {
-            Bundle in = new Bundle();
-            in.putParcelable("image", image);
             long t = System.nanoTime();
-            Bundle out = activity.getContentResolver().call(Uri.parse("content://" + authority), "read", null, in);
-            if (out != null) found = TextMap.from(out);
+            if (apps == null) {
+                found = read(image);
+            } else {
+                List<TextMap> texts = new ArrayList<>();
+                for (Rect r : apps) texts.add(read(Bitmap.createBitmap(image, r.left, r.top, r.width(), r.height())));
+                if (!texts.contains(null)) found = TextMap.join(texts, apps);
+            }
             Log.i(Hook.TAG, "read " + image.getWidth() + "x" + image.getHeight() + " in "
                     + (System.nanoTime() - t) / 1000000 + " ms, " + (found == null ? "failed" : found.length() + " characters"));
         } catch (Throwable e) {
@@ -95,6 +102,13 @@ final class SelectDialog extends Dialog implements SelectView.Listener {
             if (result == null) view.setHint("Couldn't read the text");
             else view.setText(result, result.isEmpty() ? "No text found" : "Tap or hold a word to select");
         });
+    }
+
+    private TextMap read(Bitmap picture) {
+        Bundle in = new Bundle();
+        in.putParcelable("image", picture);
+        Bundle out = activity.getContentResolver().call(Uri.parse("content://" + authority), "read", null, in);
+        return out == null ? null : TextMap.from(out);
     }
 
     @Override public void onClose() { dismiss(); }

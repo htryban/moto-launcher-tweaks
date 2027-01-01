@@ -6,9 +6,15 @@
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
+    <!-- The dock's "Recent files" panel. Off until the user turns on "All files access"; the rest works without it. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+
     <application android:label="@string/app_name" android:description="@string/description" android:allowBackup="false">
         <!-- Reads the text in a screenshot for the launcher. Checks its caller: launcher only. -->
         <provider android:name=".TextProvider" android:authorities="${applicationId}.text" android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+        <!-- Lists recent files for the launcher. Checks its caller: launcher only. -->
+        <provider android:name=".FilesProvider" android:authorities="${applicationId}.files" android:exported="true"
             tools:ignore="ExportedContentProvider" />
         <!-- The usage statistics uploader has no network here; without its backend it stays idle. -->
         <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />

@@ -1,7 +1,7 @@
 # Moto Launcher Tweaks
 
-An LSPosed module with small changes to the Motorola launcher's home screen and
-Overview (recent apps).
+An LSPosed module with changes to the Motorola launcher's home screen, Overview
+(recent apps) and the dock inside apps.
 
 - **App names in the drawer only.** With the launcher's own **App label**
   setting on **Don't show**, app names disappear from the home screen but stay
@@ -18,6 +18,14 @@ Overview (recent apps).
   the phone layout, **Select text** is in that menu. The
   card opens large and frozen; tap or hold a word, drag the handles, pinch to
   zoom. Apps that block screenshots can't be read. Latin script only.
+- **Floating dock inside apps.** On the large screen, the dock is a frosted bar
+  that floats above the screen edge, in the style of the OnePlus Open. It follows
+  your finger when you swipe up slowly. It hides after about 3 seconds, when you
+  tap beside it or when you pull it down. All apps and **Recent files** are on
+  the left, then your pinned apps and the recent ones.
+- **Recent files in the dock.** A panel with images, documents and other files
+  (video, audio, apps) from the last 30 days. Tap a file to open it, or hold and
+  drag it into the app behind. It needs **All files access**, see below.
 
 ## Install
 
@@ -29,13 +37,16 @@ Overview (recent apps).
 3. Reboot.
 4. To hide the app names, open Home settings and set **App label** to
    **Don't show**.
+5. For **Recent files**, tap its button in the dock, then **Turn on**, and allow
+   **All files access** for Moto Launcher Tweaks. Everything else works without it.
 
 Needs LSPosed with the modern Xposed API (libxposed API 102 or later).
-Tested on a Motorola Razr Fold 2026 running Android 16. On the cover screen, only
-**Select text** has been tested so far. Other recent Motorola phones may work, but
+Tested on a Motorola Razr Fold 2026 running Android 16. On the cover screen, the
+app names and the clock haven't been tested. Folders in the floating dock haven't
+been tested either. Other recent Motorola phones may work, but
 haven't been tested. Launchers from other manufacturers are not supported.
 
-There is no settings screen. The clock is hidden on every home screen page. With
+There is no settings screen, so the floating dock can't be turned off on its own. The clock is hidden on every home screen page. With
 **App label** on one or two rows, app names look like stock.
 
 ## How it works
@@ -60,6 +71,13 @@ There is no settings screen. The clock is hidden on every home screen page. With
   own process, where ML Kit's bundled recognizer reads it. It works offline, the
   app has no internet permission, and nothing is stored. The result is shown in
   a window of the launcher.
+- **Floating dock.** It is still the launcher's own dock (the transient taskbar).
+  The module changes its sizes in `DeviceProfile`, lays out the icons, draws the
+  background with a window blur and replaces the slide animation with springs.
+- **Recent files.** The launcher can't read files, so this app's `FilesProvider`
+  lists them from MediaStore and makes the thumbnails. It answers only the
+  launcher. It never changes or stores files, and the app has no internet
+  permission.
 
 The log tag is `LauncherTweaks`.
 

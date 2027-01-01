@@ -32,6 +32,7 @@ public class Hook extends XposedModule {
             part("drawer labels", new DrawerLabels(this)::install, cl);
             part("home clock", new HomeClock(this)::install, cl);
             part("select text", new SelectText(this)::install, cl);
+            part("floating dock", new FloatingDock(this)::install, cl);
         } else if (SYSTEM_UI.equals(name)) {
             installed = true;
             part("shade clock", new ShadeClock(this)::install, cl);
